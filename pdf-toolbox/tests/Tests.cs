@@ -48,6 +48,26 @@ namespace PdfToolbox
             Run(Make(Mode.Delete,"删除","2,4"));
             Run(Make(Mode.Rotate,"旋转","2,2-3",2));
             Run(Make(Mode.Rotate,"整份"));
+            Run(Make(Mode.ToImages,"全部"));
+            var selected=Make(Mode.ToImages,"选页","3,1,3",1);
+            selected.Dpi=96;
+            Run(selected);
+            var landscape=Make(Mode.ToImages,"横向","2",0,Inspect("旋转.pdf"));
+            landscape.Dpi=300;
+            Run(landscape);
+            Reject<ArgumentException>(()=>Run(Make(Mode.ToImages,"错误","999")));
+            Reject<ArgumentException>(()=>WordExport.Inspect(a.Path));
+            if(WordExport.Installed)
+            {
+                var docx=WordExport.Inspect(Path.Combine(dir,"验收 示例.docx"));
+                Run(Make(Mode.Word,"Word文档","",0,docx));
+                var legacy=Path.Combine(dir,"旧式文档.doc");
+                CreateLegacyDoc(docx.Path,legacy);
+                Run(Make(Mode.Word,"旧版文档","",0,WordExport.Inspect(legacy)));
+                docx.Validate();
+                Console.WriteLine("Word DOCX and DOC exports passed.");
+            }
+            else Console.WriteLine("Desktop Word unavailable, skipping Word exports.");
             Run(Make(Mode.Split,"拆分","2"));
             Run(Make(Mode.Split,"分组","1-3；5,2",1));
             Run(Make(Mode.Compress,"无损"));
@@ -64,10 +84,29 @@ namespace PdfToolbox
                     (p,s)=>{if(p>10)cancel.Cancel();},cancel.Token));
                 Check(!Directory.Exists(Path.Combine(dir,"取消")),"partial split");
             }
+            using(var cancel=new CancellationTokenSource())
+            {
+                Reject<OperationCanceledException>(()=>Engine.Execute(Make(Mode.ToImages,"取消图片"),
+                    (p,s)=>{if(p>10)cancel.Cancel();},cancel.Token));
+                Check(!Directory.Exists(Path.Combine(dir,"取消图片")),"partial pictures");
+            }
             var changed=Inspect("01 项目方案.pdf");
             changed.Stamp--;
             Reject<IOException>(()=>Run(Make(Mode.Rotate,"过期","",0,changed)));
             Console.WriteLine("Engine checks passed.");
+        }
+        static void CreateLegacyDoc(string input,string output)
+        {
+            dynamic app=Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application",true));
+            try
+            {
+                app.AutomationSecurity=3;
+                app.DisplayAlerts=0;
+                dynamic doc=app.Documents.Open(input,ReadOnly:true,Visible:false,AddToRecentFiles:false);
+                try {doc.SaveAs2(FileName:output,FileFormat:0,AddToRecentFiles:false);}
+                finally {doc.Close(0);}
+            }
+            finally {app.Quit(0);}
         }
         static void Capture(App ui,string name)
         {
@@ -107,7 +146,29 @@ namespace PdfToolbox
                 Check(ui.Read().Tool==mode,"mode");
                 if(mode==Mode.Extract || mode==Mode.Delete)ui.Get<TextBox>("Range").Text="1,3";
                 if(mode==Mode.Images)await ui.Import(new[]{Path.Combine(dir,"横版.jpg")});
-                Check(ui.Get<Button>("Export").IsEnabled==(mode!=Mode.Merge),"settings "+mode);
+                if(mode==Mode.Word)
+                {
+                    await ui.Import(new[]{Path.Combine(dir,"验收 示例.docx")});
+                    Check(ui.Read().Name=="验收 示例","word file name");
+                    Capture(ui,"word");
+                }
+                if(mode==Mode.ToImages)
+                {
+                    Check(ui.Read().Items[0].Path==a.Path,"restore PDF");
+                    ui.Get<TextBox>("Range").Text="1, 3-5, 2, 1, 4";
+                    ui.Get<RadioButton>("Print").IsChecked=true;
+                    Check(ui.Read().Dpi==300 && Pages.Selection(ui.Read()).Length==7,"image settings");
+                    await ui.SheetReady;
+                    Check(ui.Get<Button>("Later").IsEnabled,"thumbnail pagination");
+                    ui.Get<Button>("Later").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await ui.SheetReady;
+                    Check(ui.Get<Button>("Earlier").IsEnabled && !ui.Get<Button>("Later").IsEnabled,"last sheet");
+                    ui.Get<TextBox>("Range").Text="1, 3-5, 2";
+                    await ui.SheetReady;
+                    Capture(ui,"export");
+                }
+                bool enabled=mode!=Mode.Merge && (mode!=Mode.Word || WordExport.Installed);
+                Check(ui.Get<Button>("Export").IsEnabled==enabled,"settings "+mode);
                 if(mode==Mode.Rotate)Capture(ui,"rotate");
             }
             Console.WriteLine("Window checks passed.");

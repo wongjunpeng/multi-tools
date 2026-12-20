@@ -14,7 +14,7 @@ using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using Forms=System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
 [assembly: System.Reflection.AssemblyProduct("随手 PDF 工具箱")]
 
 namespace PdfToolbox
@@ -28,13 +28,14 @@ namespace PdfToolbox
             app.Run(new App().Window);
         }
         internal readonly Window Window;
-        readonly string[] titles={"合并 PDF","拆分 PDF","旋转页面","提取页面","删除页面","压缩 PDF","图片转 PDF"};
-        readonly string[] verbs={"合并","拆分","旋转","提取","删除","压缩","转换"};
+        readonly string[] titles={"合并 PDF","拆分 PDF","旋转页面","提取页面","删除页面","压缩 PDF","图片转 PDF","Word 转 PDF","PDF 转图片"};
+        readonly string[] verbs={"合并","拆分","旋转","提取","删除","压缩","转换","转换","导出"};
         readonly string[] intros={
             "将多份 PDF 按列表顺序合成一份文档。","按固定页数或指定范围，将文档拆成多份。",
             "校正整份文档或指定页面的方向。","按你输入的页码顺序，创建一份新文档。",
             "去掉不需要的页面，将剩余内容另存为 PDF。","优化文件结构，可选择进一步压缩图片。",
-            "一张图片一页，按列表顺序生成 PDF。"};
+            "一张图片一页，按列表顺序生成 PDF。","调用本机 Microsoft Word，将整份文档另存为 PDF。",
+            "每页生成一张图片，按输入顺序编号并存入新文件夹。"};
         readonly string[] icons={
             "M7,2 H19 V15 H7 Z M3,6 V19 H15 M10,8 H16 M13,5 V11",
             "M3,3 H8 V18 H3 Z M14,3 H19 V18 H14 Z M11,1 V5 M11,9 V12 M11,16 V20",
@@ -42,9 +43,11 @@ namespace PdfToolbox
             "M12,3 H3 V19 H12 M8,11 H20 M16,7 L20,11 16,15",
             "M2,5 H20 M8,5 V2 H14 V5 M5,5 L6,19 H16 L17,5 M9,9 V15 M13,9 V15",
             "M3,3 L9,9 M9,4 V9 H4 M19,19 L13,13 M18,13 H13 V18 M13,2 H20 V9 M2,13 V20 H9",
-            "M2,3 H20 V18 H2 Z M2,15 L8,9 13,14 16,11 20,15 M15,7 A1,1 0 1 1 13,7 A1,1 0 1 1 15,7"};
+            "M2,3 H20 V18 H2 Z M2,15 L8,9 13,14 16,11 20,15 M15,7 A1,1 0 1 1 13,7 A1,1 0 1 1 15,7",
+            "M4,1 H14 L19,6 V20 H4 Z M14,1 V6 H19 M7,9 L9,16 11.5,11 14,16 16,9",
+            "M2,15 V2 H16 M6,6 H20 V19 H6 Z M6,17 L11,12 15,16 18,13 20,15 M14,10 H15"};
         readonly List<Button> nav=new List<Button>();
-        readonly List<Source> pdfs=new List<Source>(),pictures=new List<Source>();
+        readonly List<Source> pdfs=new List<Source>(),pictures=new List<Source>(),documents=new List<Source>();
         readonly Dictionary<Source,BitmapSource> thumbs=new Dictionary<Source,BitmapSource>();
         internal T Get<T>(string name) where T:class {return (T)Window.FindName(name);}
         Button Btn(string name){return Get<Button>(name);}
@@ -58,9 +61,15 @@ namespace PdfToolbox
         CancellationTokenSource pending;
         Source current;
         int page,renderId;
+        Source sheetSource;
+        string sheetRange;
+        int firstImage,sheetVersion;
+        internal Task SheetReady=Task.FromResult(0);
         bool Images {get{return tool==Mode.Images;}}
+        bool Word {get{return tool==Mode.Word;}}
+        bool Raster {get{return tool==Mode.ToImages;}}
         bool Multi {get{return Images||tool==Mode.Merge;}}
-        List<Source> Items {get{return Images?pictures:pdfs;}}
+        List<Source> Items {get{return Word?documents:Images?pictures:pdfs;}}
 
         public App()
         {
@@ -80,7 +89,7 @@ namespace PdfToolbox
                     Width=26,Height=23};
                 row.Children.Add(icon);
                 row.Children.Add(new TextBlock{Text=titles[i],Margin=new Thickness(9,0,0,0),VerticalAlignment=VerticalAlignment.Center});
-                var button=new Button{Content=row,Tag=icon,Height=43,Margin=new Thickness(0,1,0,1),
+                var button=new Button{Content=row,Tag=icon,Height=41,Margin=new Thickness(0,1,0,1),
                     HorizontalContentAlignment=HorizontalAlignment.Left,FontSize=15};
                 button.Click+=(s,e)=>Select(mode);
                 panel.Children.Add(button);nav.Add(button);
@@ -97,6 +106,8 @@ namespace PdfToolbox
             Btn("Back").Click+=(s,e)=>ClosePreview();
             Btn("Prev").Click+=async(s,e)=>await View(current,page-1);
             Btn("Next").Click+=async(s,e)=>await View(current,page+1);
+            Btn("Earlier").Click+=(s,e)=>SheetReady=RenderSheet(firstImage-6);
+            Btn("Later").Click+=(s,e)=>SheetReady=RenderSheet(firstImage+6);
             Window.PreviewKeyDown+=async(s,e)=>{
                 if(current!=null)
                 {
@@ -113,6 +124,7 @@ namespace PdfToolbox
                 if(files!=null && files.Length>0) await Import(files);
             };
             foreach(var key in new[]{"Range","Folder","OutputName"})Box(key).TextChanged+=(s,e)=>Update();
+            foreach(var key in new[]{"Screen","Normal","Print"})Get<RadioButton>(key).Checked+=(s,e)=>Update();
             Window.Closing+=(s,e)=>{if(pending!=null){closeRequested=true;e.Cancel=true;pending.Cancel();}};
             Select(Mode.Merge);
         }
@@ -129,15 +141,17 @@ namespace PdfToolbox
                 ((System.Windows.Shapes.Path)nav[i].Tag).Stroke=nav[i].Foreground;
             }
             Label("Heading").Text=titles[k];Label("Intro").Text=intros[k];
-            Btn("Add").Content=Images?"＋  添加图片":Multi?"＋  添加 PDF":"＋  选择 PDF";
+            Btn("Add").Content=Word?"＋  选择 Word":Images?"＋  添加图片":Multi?"＋  添加 PDF":"＋  选择 PDF";
             Btn("Export").Content="开始"+verbs[k];
-            Label("Prompt").Text=Images?"点击添加图片，或拖到这里":"点击添加 PDF，或拖到这里";
-            Label("Formats").Text=Images?"JPG · PNG · BMP · GIF · TIFF":Multi?"支持一次添加多份文件":"每次处理一份 PDF";
-            Label("NameLabel").Text=mode==Mode.Split?"新文件夹和文件前缀":"文件名（.pdf）";
-            Label("RangeTitle").Text=mode==Mode.Rotate?"旋转页码（留空为全部）":mode==Mode.Delete?"删除页码":"提取页码";
-            Show("RangePanel",mode==Mode.Split||mode==Mode.Rotate||mode==Mode.Extract||mode==Mode.Delete);
+            Label("Prompt").Text=Word?"点击选择 Word 文档，或拖到这里":Images?"点击添加图片，或拖到这里":"点击添加 PDF，或拖到这里";
+            Label("Formats").Text=Word?"DOC · DOCX":Images?"JPG · PNG · BMP · GIF · TIFF":Multi?"支持一次添加多份文件":"每次处理一份 PDF";
+            Label("NameLabel").Text=mode==Mode.Split||Raster?"新文件夹和文件前缀":"文件名（.pdf）";
+            Label("RangeTitle").Text=Raster?"导出页码（留空为全部）":mode==Mode.Rotate?"旋转页码（留空为全部）":mode==Mode.Delete?"删除页码":"提取页码";
+            Show("RangePanel",Raster||mode==Mode.Split||mode==Mode.Rotate||mode==Mode.Extract||mode==Mode.Delete);
+            Show("Resolution",Raster);
             Show("Margin",Images);
             Box("OutputName").Text=Images?"图片合集":verbs[k]+"结果";
+            SuggestName();
             Box("Range").Text="";
             var choices=Get<StackPanel>("Choices");
             choices.Children.Clear();
@@ -149,10 +163,14 @@ namespace PdfToolbox
                 case Mode.Rotate: options=new[]{"右 90°","180°","左 90°"};break;
                 case Mode.Compress: options=new[]{"无损 · 优化文件结构","均衡 · 适度压缩图片","更小 · 优先节省空间"};break;
                 case Mode.Images: options=new[]{"A4 · 自动横竖版","按图片比例 · 96 dpi"};break;
+                case Mode.Word: Label("Hint").Text=WordExport.Installed?
+                    "请仅选择可信文档。导出时由 Word 只读打开，按打印质量生成 PDF，不显示修订标记。":
+                    "未检测到 Microsoft Word。请在已安装并激活桌面版 Word 的电脑上使用此功能。";break;
+                case Mode.ToImages: options=new[]{"PNG · 无损","JPG · 小体积"};break;
                 case Mode.Extract: Label("Hint").Text="例如 1, 3-5, 2。支持倒序和重复页码，页码从 1 开始。";break;
                 default: Label("Hint").Text="例如 2, 4-6。至少保留一页，原文件不会被修改。";break;
             }
-            choices.Orientation=mode==Mode.Rotate?Orientation.Horizontal:Orientation.Vertical;
+            choices.Orientation=mode==Mode.Rotate||Raster?Orientation.Horizontal:Orientation.Vertical;
             for(int i=0;i<options.Length;i++)
             {
                 int n=i;
@@ -176,18 +194,31 @@ namespace PdfToolbox
                 case Mode.Rotate: Label("Hint").Text="例如 1, 3-5。按当前页面方向旋转，重复页码只旋转一次。";break;
                 case Mode.Compress: Label("Hint").Text=n==0?"保持图片画质，文字仍可选中。若体积未变小，将跳过导出。":"图片可能变模糊，文字层保留。若体积未变小，将跳过导出。";break;
                 case Mode.Images: Label("Hint").Text="图片等比居中，透明处填白。动图和多页图片只取首帧。";break;
+                case Mode.ToImages: Label("Hint").Text="页码示例 1, 3-5。打印选 300 dpi。";break;
             }
             Update();
+        }
+        void SuggestName()
+        {
+            if((Word||Raster) && Items.Count==1)
+                Box("OutputName").Text=Path.GetFileNameWithoutExtension(Items[0].Path)+(Raster?"_图片":"");
         }
         internal Job Read()
         {
             return new Job{Tool=tool,Items=Items.ToArray(),Name=Box("OutputName").Text,Range=Box("Range").Text,
-                Folder=Box("Folder").Text.Trim(),Option=option,Margins=Get<CheckBox>("Margin").IsChecked==true};
+                Folder=Box("Folder").Text.Trim(),Option=option,Margins=Get<CheckBox>("Margin").IsChecked==true,
+                Dpi=Get<RadioButton>("Screen").IsChecked==true?96:Get<RadioButton>("Print").IsChecked==true?300:150};
         }
         void Update()
         {
             if(changing)return;
             var j=Read();
+            var source=Raster && Items.Count==1?Items[0]:null;
+            if(source!=sheetSource || (source!=null && j.Range!=sheetRange))
+            {
+                sheetSource=source;sheetRange=j.Range;
+                SheetReady=RenderSheet(0);
+            }
             bool valid=Items.Count>0 && (tool!=Mode.Merge || Items.Count>1);
             var summary=Label("Summary");
             try
@@ -199,13 +230,54 @@ namespace PdfToolbox
                 summary.Foreground=Color("#087769");
             }
             catch(ArgumentException ex){valid=false;summary.Foreground=Color("#B2502C");summary.Text=ex.Message;}
-            Btn("Export").IsEnabled=valid;
+            Btn("Export").IsEnabled=valid && (!Word || WordExport.Installed);
+        }
+        // Only render the six pages in the current group, in the actual export order.
+        async Task RenderSheet(int start)
+        {
+            int version=++sheetVersion;
+            var source=sheetSource;
+            var sheet=Get<System.Windows.Controls.Primitives.UniformGrid>("Sheet");
+            sheet.Children.Clear();
+            Show("OutputPreview",false);
+            if(source==null)return;
+            int[] pages;
+            try {pages=Pages.Parse(sheetRange,source.Count,true);}
+            catch(ArgumentException){return;}
+            firstImage=start;
+            int end=Math.Min(start+6,pages.Length);
+            Btn("Earlier").IsEnabled=start>0;
+            Btn("Later").IsEnabled=end<pages.Length;
+            Label("SheetTitle").Text="导出预览   "+(start+1)+"–"+end+" / "+pages.Length;
+            Show("OutputPreview",true);
+            await Task.Delay(150);
+            for(int i=start;i<end && version==sheetVersion;i++)
+            {
+                int number=pages[i];
+                var card=new StackPanel();
+                var image=new Image{Height=86,Stretch=Stretch.Uniform};
+                RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);
+                card.Children.Add(image);
+                var label=new TextBlock{Text="第 "+number+" 页",HorizontalAlignment=HorizontalAlignment.Center,
+                    FontSize=12,Margin=new Thickness(0,5,0,0)};
+                card.Children.Add(label);
+                var button=new Button{Content=card,Background=Color("#F1F6F7"),Padding=new Thickness(6,9,6,7),
+                    HorizontalContentAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(3),ToolTip="点击查看原页"};
+                button.Click+=async(s,e)=>await View(source,number-1);
+                sheet.Children.Add(button);
+                try
+                {
+                    image.Source=number==1 && thumbs.ContainsKey(source)?thumbs[source]:
+                        await Task.Run(()=>Preview.Load(source,number-1,240));
+                }
+                catch(Exception){label.Text="第 "+number+" 页 · 无预览";}
+            }
         }
 
         void Refresh()
         {
             Label("ListTitle").Text="文件列表  ·  "+Items.Count;
-            Label("Foot").Text=Items.Count==0?"支持拖放文件，也可以按 Ctrl + O 选择":
+            Label("Foot").Text=Items.Count==0?"支持拖放文件，也可以按 Ctrl + O 选择":Word?"Word 文档不提供内置预览":
                 Items.Sum(i=>i.Count)+" 页    ·    "+Pages.Size(Items.Sum(i=>i.Bytes))+"    ·    点击文件预览";
             Btn("Clear").IsEnabled=Items.Count>0;
             Show("Empty",Items.Count==0);
@@ -232,20 +304,20 @@ namespace PdfToolbox
             }
             else if(Items.Count>1)cmds.Children.Add(ActionButton("选用","仅保留此文件",()=>{
                 foreach(var other in Items.Where(x=>x!=item))thumbs.Remove(other);
-                Items.RemoveAll(x=>x!=item);Refresh();
+                Items.RemoveAll(x=>x!=item);SuggestName();Refresh();
             }));
             cmds.Children.Add(ActionButton("×","移出列表",()=>{Items.Remove(item);thumbs.Remove(item);Refresh();}));
             DockPanel.SetDock(cmds,Dock.Right);panel.Children.Add(cmds);
-            var info=new DockPanel{Cursor=Cursors.Hand,Background=Brushes.Transparent,ToolTip=item.Path};
-            info.MouseLeftButtonUp+=async(s,e)=>await View(item,0);
+            var info=new DockPanel{Cursor=Word?Cursors.Arrow:Cursors.Hand,Background=Brushes.Transparent,ToolTip=item.Path};
+            if(!Word)info.MouseLeftButtonUp+=async(s,e)=>await View(item,0);
             info.Children.Add(new TextBlock{Text=(i+1).ToString("D2"),FontSize=12,Foreground=Color("#64808C"),VerticalAlignment=VerticalAlignment.Center});
             var mini=new Border{Width=49,Height=64,Margin=new Thickness(12,0,14,0),Background=Color("#F3F6F8")};
             if(thumbs.ContainsKey(item)) mini.Child=new Image{Source=thumbs[item],Stretch=Stretch.Uniform};
-            else mini.Child=new TextBlock{Text="PDF",HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            else mini.Child=new TextBlock{Text=Word?"W":"PDF",FontSize=Word?24:14,Foreground=Color("#285CA7"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             info.Children.Add(mini);
             var details=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
             details.Children.Add(new TextBlock{Text=item.Name,TextTrimming=TextTrimming.CharacterEllipsis,FontWeight=FontWeights.SemiBold});
-            details.Children.Add(new TextBlock{Text=item.Count+" 页   ·   "+Pages.Size(item.Bytes),Foreground=Color("#637B88"),FontSize=13,Margin=new Thickness(0,6,0,0)});
+            details.Children.Add(new TextBlock{Text=(Word?"Word 文档":item.Count+" 页")+"   ·   "+Pages.Size(item.Bytes),Foreground=Color("#637B88"),FontSize=13,Margin=new Thickness(0,6,0,0)});
             info.Children.Add(details);panel.Children.Add(info);
             return new Border{Child=panel,BorderBrush=Color("#E0E8ED"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),
                 Padding=new Thickness(12,11,10,11),Margin=new Thickness(0,0,0,9)};
@@ -258,7 +330,7 @@ namespace PdfToolbox
         }
         async void Pick()
         {
-            var dialog=new OpenFileDialog{Multiselect=Multi,Filter=Images?"图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff":"PDF 文档|*.pdf"};
+            var dialog=new OpenFileDialog{Multiselect=Multi,Filter=Word?"Word 文档|*.doc;*.docx":Images?"图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff":"PDF 文档|*.pdf"};
             if(dialog.ShowDialog(Window)==true)await Import(dialog.FileNames);
         }
         void Notify(string text){MessageBox.Show(Window,text,"随手 PDF",MessageBoxButton.OK,MessageBoxImage.Information);}
@@ -277,7 +349,7 @@ namespace PdfToolbox
         internal async Task Import(string[] files)
         {
             if(pending!=null)return;
-            if(!Multi && files.Length!=1){Notify("此工具一次处理一份 PDF，请单独选择。");return;}
+            if(!Multi && files.Length!=1){Notify("此工具一次处理一份文档，请单独选择。");return;}
             Start("正在读取文件…");
             var token=pending.Token;
             string path="";
@@ -285,19 +357,20 @@ namespace PdfToolbox
             {
                 var added=new List<Source>();
                 var cache=new Dictionary<Source,BitmapSource>();
-                bool images=Images;
+                bool images=Images,word=Word;
                 foreach(string file in files)
                 {
                     path=file;
                     Label("Status").Text="读取 "+(added.Count+1)+" / "+files.Length+"   "+Path.GetFileName(path);
-                    var item=await Task.Run(()=>Engine.Inspect(file,images,token));
-                    try {cache[item]=await Task.Run(()=>Preview.Load(item,0,160));}
+                    var item=await Task.Run(()=>word?WordExport.Inspect(file):Engine.Inspect(file,images,token));
+                    if(!word)try {cache[item]=await Task.Run(()=>Preview.Load(item,0,160));}
                     catch(Exception){if(images)throw new InvalidDataException("图片无法读取，请检查格式和大小。");}
                     token.ThrowIfCancellationRequested();
                     added.Add(item);Get<ProgressBar>("Bar").Value=added.Count*100.0/files.Length;
                 }
                 if(!Multi){foreach(var old in Items)thumbs.Remove(old);Items.Clear();}
                 Items.AddRange(added);
+                SuggestName();
                 foreach(var pair in cache)thumbs.Add(pair.Key,pair.Value);
                 if(String.IsNullOrWhiteSpace(Box("Folder").Text))Box("Folder").Text=Path.GetDirectoryName(added[0].Path);
                 Refresh();

@@ -100,10 +100,12 @@ namespace PdfToolbox
         {
             if(job.Items==null || job.Items.Length==0)throw new ArgumentException("请先添加文件。");
             bool split=job.Tool==Mode.Split;
+            bool raster=job.Tool==Mode.ToImages;
+            bool directory=split || raster;
             if(job.Tool==Mode.Merge && job.Items.Length<2)throw new ArgumentException("请添加至少两份 PDF。");
             if(job.Tool!=Mode.Merge && job.Tool!=Mode.Images && job.Items.Length!=1)
                 throw new ArgumentException("此操作一次只处理一个文件。");
-            if(job.Items.Any(x=>x.Form) && job.Tool!=Mode.Compress && job.Tool!=Mode.Rotate)
+            if(job.Items.Any(x=>x.Form) && job.Tool!=Mode.Compress && job.Tool!=Mode.Rotate && !raster)
                 throw new InvalidDataException("检测到交互表单。为避免丢失字段，请改用无表单的 PDF。");
             if(!Directory.Exists(job.Folder))throw new IOException("请选择可用的输出文件夹。");
             string name=Pages.SafeName(job.Name);
@@ -126,7 +128,17 @@ namespace PdfToolbox
                 }
                 Directory.CreateDirectory(work);
                 report(4,"正在准备文件…");
-                if(split)
+                if(raster)
+                {
+                    var pages=Pages.Selection(job);
+                    files=pages.Length;
+                    string ext=job.Option==0?".png":".jpg";
+                    string digits="D"+Math.Max(3,files.ToString().Length);
+                    for(int i=1;i<=files;i++)
+                        tempFiles.Add(Path.Combine(work,name+"_"+i.ToString(digits)+ext));
+                    Preview.Export(job,pages,tempFiles.ToArray(),report,token).GetAwaiter().GetResult();
+                }
+                else if(split)
                 {
                     files=groups.Count;
                     for(int i=0;i<files;i++)
@@ -169,14 +181,19 @@ namespace PdfToolbox
                         case Mode.Images:
                             count=job.Items.Length;
                             Pictures.Write(job,output,token,i=>report(10+70*i/count,"正在转换图片 "+i+" / "+count));break;
+                        case Mode.Word:
+                            report(25,"正在通过 Word 导出，取消将在当前步骤结束后生效…");
+                            WordExport.Write(source,output,token);
+                            count=Count(output,token);
+                            break;
                         default: throw new ArgumentException("未选择工具。");
                     }
                     report(86,"正在核验 PDF 结构和页数…");
                     Verify(output,count,token);
                 }
                 token.ThrowIfCancellationRequested();
-                string message=split?"已导出 "+files+" 份 PDF":"已导出 "+count+" 页";
-                if(!split)
+                string message=raster?"已导出 "+files+" 张图片":split?"已导出 "+files+" 份 PDF":"已导出 "+count+" 页";
+                if(!directory)
                 {
                     long length=new FileInfo(output).Length;
                     if(job.Tool==Mode.Compress)
@@ -187,8 +204,8 @@ namespace PdfToolbox
                     }
                     else message+="  ·  "+Pages.Size(length);
                 }
-                var path=Unique(folder,name,split);
-                if(split) Directory.Move(work,path); else File.Move(output,path);
+                var path=Unique(folder,name,directory);
+                if(directory) Directory.Move(work,path); else File.Move(output,path);
                 return new Result{Path=path,Files=files,Message=message};
             }
             finally

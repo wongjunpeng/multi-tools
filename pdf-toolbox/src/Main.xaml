@@ -47,7 +47,7 @@
   <Grid x:Name="Work" AllowDrop="True">
    <Grid.ColumnDefinitions><ColumnDefinition Width="188"/><ColumnDefinition/></Grid.ColumnDefinitions>
    <DockPanel Background="#122F3C">
-    <StackPanel DockPanel.Dock="Top" Margin="23,30,0,34" Orientation="Horizontal">
+    <StackPanel DockPanel.Dock="Top" Margin="23,26,0,25" Orientation="Horizontal">
      <Canvas Width="38" Height="37">
       <Path Fill="#5DE3C7" Data="M1,7 H6 V30 H24 V35 H1 Z"/>
       <Path Fill="White" Data="M9,1 H24 L32,9 V27 H9 Z"/>
@@ -61,7 +61,7 @@
      <StackPanel Orientation="Horizontal">
       <Path Stroke="#61DDC7" StrokeThickness="1.6" Data="M8,1 L15,4 V9 Q15,14 8,18 Q1,14 1,9 V4 Z M5,9 L7,11 11,7"/>
       <TextBlock Text="本地处理" Foreground="#CFDFE3" Margin="9,0,17,0" FontSize="13"/>
-      <TextBlock Text="v1.0" Foreground="#9FB7C2" FontSize="13"/>
+      <TextBlock Text="v1.1" Foreground="#9FB7C2" FontSize="13"/>
      </StackPanel>
     </StackPanel>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -90,7 +90,19 @@
        </Border>
        <Grid>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-         <StackPanel x:Name="Rows" Margin="17,0"/>
+         <StackPanel Margin="17,0">
+          <StackPanel x:Name="Rows"/>
+          <StackPanel x:Name="OutputPreview" Visibility="Collapsed">
+           <DockPanel Margin="3,8,3,10">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+             <Button x:Name="Earlier" Content="‹" Padding="10,2" ToolTip="前六张"/>
+             <Button x:Name="Later" Content="›" Padding="10,2" Margin="5,0,0,0" ToolTip="后六张"/>
+            </StackPanel>
+            <TextBlock x:Name="SheetTitle" FontWeight="SemiBold" VerticalAlignment="Center"/>
+           </DockPanel>
+           <UniformGrid x:Name="Sheet" Columns="3"/>
+          </StackPanel>
+         </StackPanel>
         </ScrollViewer>
         <Grid x:Name="Empty" Margin="18,1,18,4" Cursor="Hand" Background="#F8FBFB">
          <Rectangle Stroke="#A5CBC6" StrokeDashArray="5 4" RadiusX="10" RadiusY="10"/>
@@ -120,6 +132,13 @@
         <StackPanel>
          <TextBlock Text="导出设置" FontSize="16" FontWeight="Bold"/>
          <StackPanel x:Name="Choices"/>
+         <StackPanel x:Name="Resolution">
+          <StackPanel Orientation="Horizontal" Margin="0,11,0,0">
+           <RadioButton x:Name="Screen" Content="96 dpi" VerticalContentAlignment="Center" Margin="0,0,15,0"/>
+           <RadioButton x:Name="Normal" Content="150 dpi" VerticalContentAlignment="Center" Margin="0,0,15,0" IsChecked="True"/>
+           <RadioButton x:Name="Print" Content="300 dpi" VerticalContentAlignment="Center"/>
+          </StackPanel>
+         </StackPanel>
          <StackPanel x:Name="RangePanel">
           <TextBlock x:Name="RangeTitle" Style="{StaticResource label}"/>
           <TextBox x:Name="Range" MaxLength="1024"/>

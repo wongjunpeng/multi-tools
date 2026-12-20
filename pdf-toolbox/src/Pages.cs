@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace PdfToolbox
 {
-    enum Mode { Merge, Split, Rotate, Extract, Delete, Compress, Images }
+    enum Mode { Merge, Split, Rotate, Extract, Delete, Compress, Images, Word, ToImages }
 
     sealed class Source
     {
@@ -30,6 +30,7 @@ namespace PdfToolbox
         public Source[] Items;
         public string Range = "", Folder = "", Name = "";
         public int Option;
+        public int Dpi=150;
         public bool Margins;
     }
 
@@ -85,8 +86,8 @@ namespace PdfToolbox
         public static int[] Selection(Job job)
         {
             int n=job.Items[0].Count;
-            var picks=Parse(job.Range,n,job.Tool==Mode.Rotate);
-            if (job.Tool==Mode.Extract) return picks;
+            var picks=Parse(job.Range,n,job.Tool==Mode.Rotate || job.Tool==Mode.ToImages);
+            if (job.Tool==Mode.Extract || job.Tool==Mode.ToImages) return picks;
             if (job.Tool==Mode.Rotate) return picks.Distinct().OrderBy(p=>p).ToArray();
             var keep=Enumerable.Range(1,n).Except(picks).ToArray();
             if(keep.Length==0) throw new ArgumentException("请至少保留一页。");
@@ -127,11 +128,13 @@ namespace PdfToolbox
         }
         public static string Summary(Job j)
         {
-            if(j.Items.Length==0) return j.Tool==Mode.Images?"请添加图片":"请添加 PDF";
+            if(j.Items.Length==0) return j.Tool==Mode.Images?"请添加图片":j.Tool==Mode.Word?"请选择 Word 文档":"请添加 PDF";
             switch(j.Tool)
             {
                 case Mode.Merge: return j.Items.Length<2?"再添加一份 PDF 即可合并":"合并为 1 份 · 共 "+j.Items.Sum(s=>s.Count)+" 页";
                 case Mode.Images: return "生成 1 份 PDF · 共 "+j.Items.Length+" 页";
+                case Mode.Word: return "导出整份文档 · 1 份 PDF";
+                case Mode.ToImages: return "导出 "+Selection(j).Length+" 张 "+(j.Option==0?"PNG":"JPG")+" · "+j.Dpi+" dpi";
                 case Mode.Split: return "将生成 "+Groups(j).Count+" 份 PDF";
                 case Mode.Rotate: return "旋转 "+Selection(j).Length+" 页 · 其余页不变";
                 case Mode.Extract: return "按输入顺序提取 "+Selection(j).Length+" 页";

@@ -55,7 +55,7 @@ $sources = (Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Filter '
 $flags = @('/nologo','/optimize+','/codepage:65001','/platform:x64','/warnaserror+',
     "/win32icon:$icon","/win32manifest:$PSScriptRoot\app.manifest","/lib:$framework\WPF",
     '/reference:System.Xaml.dll,WindowsBase.dll,PresentationCore.dll,PresentationFramework.dll,System.Drawing.dll,System.Windows.Forms.dll')
-$flags += @('/r:System.Runtime.dll,System.Runtime.WindowsRuntime.dll,System.Runtime.InteropServices.WindowsRuntime.dll',
+$flags += @('/r:Microsoft.CSharp.dll,System.Runtime.dll,System.Runtime.WindowsRuntime.dll,System.Runtime.InteropServices.WindowsRuntime.dll',
     "/resource:$PSScriptRoot\src\Main.xaml,Main.xaml")
 $flags += 'Windows.Data','Windows.Foundation','Windows.Storage','Windows.Graphics' | ForEach-Object {"/r:$env:windir\System32\WinMetadata\$_.winmd"}
 $exe = Join-Path $dist 'PdfToolbox.exe'
