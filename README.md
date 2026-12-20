@@ -2,22 +2,27 @@
 
 个人效率工具箱，收集为办公和日常生活制作的小工具。每个工具都可以独立使用。
 
-**[随手 PDF](#随手-pdf-工具箱-v10)** 离线整理文档　·　**[随手贴](#随手贴-v11)** 把图片或文字置顶参考　·　**[随手截](#随手截-v10)** 框选屏幕区域并复制或保存
+**[随手 PDF](#随手-pdf-工具箱-v11)** 离线整理文档　·　**[随手贴](#随手贴-v11)** 把图片或文字置顶参考　·　**[随手截](#随手截-v10)** 框选屏幕区域并复制或保存
 
-## 随手 PDF 工具箱 v1.0
+## 随手 PDF 工具箱 v1.1
 
 把发票照片转成 PDF，和报销单合并，再压缩成便于发送的附件。也可以拆分合同、旋转扫反的页面、提取指定页或删除空白页。全部在本机处理，结果另存，重名自动编号。
 
-**[直接下载 PdfToolbox-v1.0-win-x64.zip（Windows x64，4.69 MiB）](https://github.com/wongjunpeng/multi-tools/releases/download/pdf-toolbox-v1.0/PdfToolbox-v1.0-win-x64.zip)** · [发布说明与 SHA-256 校验值](https://github.com/wongjunpeng/multi-tools/releases/tag/pdf-toolbox-v1.0) · [使用与构建说明](pdf-toolbox/README.md)
+**[直接下载 PdfToolbox-v1.1-win-x64.zip（Windows x64，4.69 MiB）](https://github.com/wongjunpeng/multi-tools/releases/download/pdf-toolbox-v1.1/PdfToolbox-v1.1-win-x64.zip)** · [发布说明与 SHA-256 校验值](https://github.com/wongjunpeng/multi-tools/releases/tag/pdf-toolbox-v1.1) · [使用与构建说明](pdf-toolbox/README.md)
 
 适用于 Windows 10 / 11 x64，需要 .NET Framework 4.8 或兼容版本。免安装，程序未做数字签名。
 
-![随手 PDF 工具箱预览四份示例文档，按列表顺序合并为一份 14 页的项目资料汇编](docs/images/pdf-toolbox-v1.0.png)
+### v1.1 新增两项转换工具
+
+- **Word 转 PDF**　通过本机 Word 将可信的 DOC、DOCX 文档按打印质量导出。仅此功能需要安装并激活桌面版 Microsoft Word。
+- **PDF 转图片**　按页导出 PNG 或 JPG，支持 96、150、300 dpi。留空导出全部，输入 `1,3-5,2` 可按指定顺序预览和保存五张图片。
+
+![随手 PDF 工具箱在 PDF 转图片界面按第 1、3、4、5、2 页的顺序预览五张 300 dpi PNG](docs/images/pdf-toolbox-v1.1.png)
 
 ### 第一次整理文档
 
 1. **完整解压 ZIP**，保留 `engine` 文件夹，双击 `PdfToolbox.exe`。
-2. 在左侧选工具，拖入文件或按 **Ctrl + O**。点击文件预览，左右键翻页，按 **Esc** 返回。合并时可用上下箭头调整顺序。
+2. 在左侧选工具，拖入文件或按 **Ctrl + O**。点击 PDF 或图片预览，左右键翻页，按 **Esc** 返回。合并时可用上下箭头调整顺序。
 3. 设置页码和保存位置，再点击开始。例如提取时输入 `1,3-5`，将导出第 1、3、4、5 页。
 
 请使用未加密、未签名的普通 PDF。压缩默认保留画质，选「均衡」或「更小」可能损失图片细节。文件没有变小时会跳过导出。
