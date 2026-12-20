@@ -2,17 +2,19 @@
 
 个人效率工具箱，收集为办公和日常生活制作的小工具。每个工具都可以独立使用。
 
-**[随手贴](#随手贴-v10)** 把图片或文字置顶参考　·　**[随手截](#随手截-v10)** 框选屏幕区域并复制或保存
+**[随手贴](#随手贴-v11)** 把图片或文字置顶参考　·　**[随手截](#随手截-v10)** 框选屏幕区域并复制或保存
 
-## 随手贴 v1.0
+## 随手贴 v1.1
 
 在报销单旁贴一张车票，再把聊天里的项目编号贴成便签。切换窗口时，两份资料仍留在眼前，可以边看边填。每张贴图都能独立移动、缩放、调节不透明度或收起。
 
-**[直接下载 QuickPin.exe（Windows x64，62 KB）](https://github.com/wongjunpeng/multi-tools/releases/download/quick-pin-v1.0/QuickPin.exe)** · [发布说明与 SHA-256 校验值](https://github.com/wongjunpeng/multi-tools/releases/tag/quick-pin-v1.0) · [使用与构建说明](quick-pin/README.md)
+**[直接下载 QuickPin.exe（Windows x64，64 KB）](https://github.com/wongjunpeng/multi-tools/releases/download/quick-pin-v1.1/QuickPin.exe)** · [发布说明与 SHA-256 校验值](https://github.com/wongjunpeng/multi-tools/releases/tag/quick-pin-v1.1) · [使用与构建说明](quick-pin/README.md)
 
 适用于 Windows 10 / 11 x64，需要 .NET Framework 4.8 或兼容版本。免安装，EXE 未做数字签名。
 
-![随手贴的图片操作条、车票贴图和黄色文字贴悬浮在示例差旅报销单上](docs/images/quick-pin-v1.0.png)
+v1.1 加入高光边框和柔和投影。即使取消选中，也能看清贴图与下层窗口的边界。投影区域仍可直接点击。
+
+![随手贴的薄荷青车票边框、暖色文字贴和柔和投影，背景为示例差旅报销单](docs/images/quick-pin-v1.1.png)
 
 ### 第一次贴图
 
