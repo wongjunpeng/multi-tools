@@ -1,0 +1,20 @@
+PdfToolbox 1.0 - third-party notices
+
+The engine directory contains unmodified binaries from the QPDF 12.4.3
+MinGW x64 binary release. Source, build information and distribution:
+https://github.com/qpdf/qpdf/tree/v12.4.3
+https://github.com/qpdf/qpdf/releases/tag/v12.4.3
+QPDF copyright and Apache License 2.0: qpdf.txt and Apache-2.0.txt.
+
+Other components distributed through that build:
+- GCC runtime (libgcc, libstdc++): GPL-3.0.txt with GCC-exception.txt.
+  https://gcc.gnu.org/
+- MinGW-w64 winpthreads: winpthreads.txt.
+  https://github.com/mingw-w64/mingw-w64
+- This software is based in part on the work of the Independent JPEG Group.
+  libjpeg-turbo 3.2.1: libjpeg-turbo.txt and IJG.txt (README.ijg).
+  https://github.com/libjpeg-turbo/libjpeg-turbo/tree/3.2.1
+- zlib 1.4: zlib.txt. https://github.com/madler/zlib/tree/v1.4
+- OpenSSL: OpenSSL.txt. https://github.com/openssl/openssl
+  This product includes software developed by the OpenSSL Project
+  for use in the OpenSSL Toolkit.

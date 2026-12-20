@@ -1,0 +1,5 @@
+/build/
+/dist/
+/.deps/
+/.venv/
+/tests/__pycache__/
