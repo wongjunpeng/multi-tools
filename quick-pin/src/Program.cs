@@ -9,7 +9,7 @@ using Forms = System.Windows.Forms;
 using Icon = System.Drawing.Icon;
 
 [assembly: System.Reflection.AssemblyTitle("随手贴")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace QuickPin

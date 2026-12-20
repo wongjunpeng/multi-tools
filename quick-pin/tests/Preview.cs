@@ -149,7 +149,7 @@ namespace QuickPin
                 return ToSource(b);
             }
         }
-        static void Layer(Media.DrawingContext dc,Window w,double x,double y)
+        internal static RenderTargetBitmap Surface(Window w)
         {
             var element=(FrameworkElement)w.Content;
             element.UpdateLayout();
@@ -157,26 +157,50 @@ namespace QuickPin
             if (width<2 || height<2)throw new Exception("Window layout missing");
             var pixels=new RenderTargetBitmap(width,height,96,96,Media.PixelFormats.Pbgra32);
             pixels.Render(element);
-            for(int n=1;n<=9;n++)
-                dc.DrawRoundedRectangle(new Media.SolidColorBrush(Media.Color.FromArgb(5,13,42,59)),null,
-                    new Rect(x-n,y+5-n,width+2*n,height+2*n),n+2,n+2);
-            dc.DrawImage(pixels,new Rect(x,y,width,height));
+            return pixels;
+        }
+        static void Layer(Media.DrawingContext dc,Window w,double x,double y)
+        {
+            var pixels=Surface(w);
+            dc.DrawImage(pixels,new Rect(x,y,pixels.Width,pixels.Height));
+        }
+        static void LayerPin(Media.DrawingContext dc,Pin pin,double x,double y)
+        {
+            var shadow=pin.Frame.Shadow;
+            Layer(dc,shadow,x-(shadow.ActualWidth-pin.View.ActualWidth)/2,
+                y-(shadow.ActualHeight-pin.View.ActualHeight)/2);
+            Layer(dc,pin.View,x,y);
         }
         internal static void Save(Pin note,Pin ticket)
+        {
+            Save(note,ticket,false);
+            Save(note,ticket,true);
+        }
+        static void Save(Pin note,Pin ticket,bool dark)
         {
             var visual=new Media.DrawingVisual();
             using(var dc=visual.RenderOpen())
             {
-                dc.DrawImage(Form(),new Rect(0,0,1010,580));
-                Layer(dc,note.View,588,412);
-                Layer(dc,ticket.View,494,112);
-                Layer(dc,ticket.Tools.Window,580,56);
+                if (dark)
+                {
+                    dc.DrawRectangle(Theme.ColorOf(44,53,68),null,new Rect(0,0,1010,580));
+                    LayerPin(dc,note,590,331);
+                    LayerPin(dc,ticket,82,128);
+                    Layer(dc,ticket.Tools.Window,164,69);
+                }
+                else
+                {
+                    dc.DrawImage(Form(),new Rect(0,0,1010,580));
+                    LayerPin(dc,note,588,412);
+                    LayerPin(dc,ticket,494,112);
+                    Layer(dc,ticket.Tools.Window,580,56);
+                }
             }
             var dest=new RenderTargetBitmap(1010,580,96,96,Media.PixelFormats.Pbgra32);
             dest.Render(visual);
             var encoder=new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(dest));
-            using(var stream=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"preview.png")))
+            using(var stream=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,dark?"dark.png":"preview.png")))
                 encoder.Save(stream);
         }
     }

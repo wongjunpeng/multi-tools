@@ -61,6 +61,18 @@ namespace QuickPin
             Move(handle, r, raise);
         }
 
+        public static void Behind(Window shadow, Window face, Rectangle rect)
+        {
+            if (!shadow.IsVisible)
+            {
+                ClickThrough(shadow,true);
+                shadow.Show();
+            }
+            if (!SetWindowPos(new WindowInteropHelper(shadow).Handle, new WindowInteropHelper(face).Handle,
+                rect.X, rect.Y, rect.Width, rect.Height, 0x10 | 0x200))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        }
+
         static void Move(IntPtr handle, Rectangle r, bool raise)
         {
             // Coordinates are physical pixels throughout, including negative monitor origins.

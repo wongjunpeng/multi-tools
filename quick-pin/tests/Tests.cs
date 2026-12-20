@@ -156,6 +156,24 @@ namespace QuickPin
             field.TextChanged+=delegate { if(field.Text.Contains("Q")){ Console.WriteLine("typed"); Console.Out.Flush(); } };
             Forms.Application.Run(panel);
         }
+        static int PixelAlpha(BitmapSource image,int x,int y)
+        {
+            var pixel=new byte[4];
+            image.CopyPixels(new Int32Rect(x,y,1,1),pixel,4,0);
+            return pixel[3];
+        }
+        static void CheckFrame(Pin pin)
+        {
+            var shadow=Preview.Surface(pin.Frame.Shadow);
+            var face=Preview.Surface(pin.View);
+            int x=shadow.PixelWidth/2, y=shadow.PixelHeight/2;
+            int top=(shadow.PixelHeight-face.PixelHeight)/2;
+            Check(PixelAlpha(shadow,x,y)==0,"shadow center clear behind translucent image");
+            Check(PixelAlpha(shadow,x,1)==0,"shadow fades to transparent before window edge");
+            int under=PixelAlpha(shadow,x,shadow.PixelHeight-top+3);
+            Check(under>0 && under>PixelAlpha(shadow,x,top-4),"shadow below pin stronger than above");
+            Check(PixelAlpha(face,1,face.PixelHeight/2)>0,"rim remains visible without selection");
+        }
         static void Integration(Clip picture)
         {
             IntPtr before=Desktop.GetForegroundWindow();
@@ -185,6 +203,10 @@ namespace QuickPin
                         var hit=Layout.Center(p.Bounds);
                         Check(Desktop.GetForegroundWindow()==window,"pin stole focus");
                         Check(WindowFromPoint(hit)==Handle(p.View),"normal image takes clicks");
+                        Check(p.Frame.Shadow.IsVisible,"live shadow");
+                        var outside=new Pt(hit.X,p.Bounds.Bottom+5);
+                        Check(WindowFromPoint(outside)==field,"shadow must not intercept the target input");
+                        CheckFrame(p);
                         Check(p.Tools.Window.IsVisible,"initial controls");
                         Click(p,"不透明度");
                         var alpha=Find<Slider>(p.Tools.Window,s=>true);
@@ -197,10 +219,13 @@ namespace QuickPin
                         Check(!p.Tools.PopupOpen && p.View.IsVisible,"esc closes menu first");
                         p.ResetZoom();
                         Check(p.Zoom==100 && p.Opacity==65,"reset preserves opacity");
+                        Check(Math.Abs(p.Frame.Opacity-.65)<.001,"rim follows opacity");
                         Click(p,"更多操作");
                         Click(p,"鼠标穿透");
                         Wait(200);
                         Check(WindowFromPoint(hit)==field,"cross-process hit-test");
+                        Check(p.Frame.Shadow.Content is FrameworkElement &&
+                            ((FrameworkElement)p.Frame.Shadow.Content).Opacity<=.35,"dim shadow during pass-through");
                         Check(WindowFromPoint(Layout.Center(p.Tools.Bounds))==Handle(p.Tools.Window),"restore stays clickable");
                         PostMessage(field,0x102,new IntPtr(81),IntPtr.Zero);
                         var typed=child.StandardOutput.ReadLineAsync();
@@ -212,7 +237,11 @@ namespace QuickPin
                         var note=board.Add(DecodeText("项目编号　MT-0628\r\n出差事由　民宿现场勘察"),at);
                         Wait(120);
                         Check(!p.Tools.Window.IsVisible && note.Tools.Window.IsVisible,"active tools");
+                        Check(p.Frame.Shadow.IsVisible && note.Frame.Shadow.IsVisible,"unselected and active shadows");
+                        CheckFrame(p);
+                        CheckFrame(note);
                         p.Park(-1);note.Park(-1);
+                        Check(!p.Frame.Shadow.IsVisible && !note.Frame.Shadow.IsVisible,"no parked shadow");
                         Check(!p.Tools.Bounds.IntersectsWith(note.Tools.Bounds),"multiple tabs");
                         board.Toggle();
                         Check(!p.Tools.Window.IsVisible && !note.Tools.Window.IsVisible,"hide tabs");
@@ -222,12 +251,16 @@ namespace QuickPin
                         Check(p.Tools.Window.IsVisible && note.Tools.Window.IsVisible && !p.View.IsVisible,"show tabs");
                         Click(p,p.Label);
                         Check(p.Area==area && p.Opacity==65 && p.View.IsVisible,"restore folded image");
+                        Check(p.Frame.Shadow.IsVisible,"restore shadow");
                         p.PassThrough();
-                        board.Toggle();board.Toggle();
+                        board.Toggle();
+                        Check(!p.Frame.Shadow.IsVisible && !added.Frame.Shadow.IsVisible,"hide shadows");
+                        board.Toggle();
                         Check(p.Passing && p.Tools.Window.IsVisible,"pass survives toggle");
                         board.Recover();
                         p.Escape();
                         Check(!p.View.IsVisible && board.Pins.Count()==2,"escape removes only current");
+                        Check(!p.Frame.Shadow.IsVisible,"no orphan shadow");
                         var longNote=board.Add(new Clip(String.Join(Environment.NewLine,Enumerable.Repeat("行程信息",150))),at);
                         Wait(100);
                         Check(longNote.HasOverflow,"text scroll");

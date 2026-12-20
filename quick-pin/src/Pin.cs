@@ -18,7 +18,7 @@ namespace QuickPin
         public readonly int Number;
         public readonly Window View = Desktop.Floating("随手贴");
         public readonly Tools Tools;
-        readonly Border border = new Border { BorderThickness = new Thickness(2), Background = Brushes.Transparent };
+        internal readonly PinFrame Frame;
         readonly Grid content = new Grid { ClipToBounds = true };
         readonly TextBlock text;
         readonly ScrollViewer scroll;
@@ -50,8 +50,8 @@ namespace QuickPin
             SetWork(work);
             Opacity = Zoom = 100;
             View.Title = "随手贴 · " + Label;
-            View.Content = border;
-            border.Child = content;
+            Frame = new PinFrame(content,clip.IsText);
+            View.Content = Frame;
             if (clip.IsText)
             {
                 text = new TextBlock { Text = clip.Text, TextWrapping = TextWrapping.Wrap,
@@ -111,7 +111,7 @@ namespace QuickPin
             Work = work;
             Scale = Desktop.Scale(Layout.Center(work));
         }
-        int BorderPx { get { return Layout.Px(2*Scale); } }
+        int BorderPx { get { return Layout.Px(Scale) + Layout.Px((PinFrame.Rim-1)*Scale); } }
         PixelSize Dimensions()
         {
             int frame = BorderPx*2;
@@ -120,7 +120,7 @@ namespace QuickPin
             {
                 text.FontSize = 17 * factor;
                 text.LineHeight = 28 * factor;
-                double width = Math.Min(360,Work.Width / Scale - 8);
+                double width = Math.Min(360,Work.Width / Scale - 2*PinFrame.Rim - 4);
                 text.Measure(new Size(width-18,Double.PositiveInfinity));
                 int h = (int)Math.Ceiling(Math.Max(74, text.DesiredSize.Height + 6)*Scale);
                 return new PixelSize(Layout.Px(width*Scale)+frame, Math.Min(Layout.Px(Work.Height*.68),h+frame));
@@ -141,9 +141,9 @@ namespace QuickPin
                 Canvas.SetLeft(image,(Area.Left-visible.Left)/Scale);
                 Canvas.SetTop(image,(Area.Top-visible.Top)/Scale);
             }
-            border.BorderBrush = Selected && !Passing ? Theme.Mint : Brushes.Transparent;
-            content.Opacity = (Passing ? Math.Min(35,Opacity) : Opacity)/100.0;
+            Frame.SetState(Selected,Passing,Opacity);
             Desktop.Place(View,visible,raise);
+            Frame.Position(View,visible,Scale);
             if (!Dragging) Tools.Show(raise);
         }
 
@@ -172,7 +172,7 @@ namespace QuickPin
             value = Layout.Limit(value,20,100);
             if (Opacity == value) return;
             Opacity = value;
-            content.Opacity = (Passing ? Math.Min(value,35) : value)/100.0;
+            Frame.SetState(Selected,Passing,value);
             if (Selected) Tools.Show(false);
         }
         void Wheel(object sender, MouseWheelEventArgs e)
@@ -286,6 +286,7 @@ namespace QuickPin
             board.Select(null);
             Side = side;
             if (scroll != null) savedScroll = scroll.VerticalOffset;
+            Frame.Shadow.Hide();
             View.Hide();
             board.ArrangeTabs();
         }
@@ -305,7 +306,7 @@ namespace QuickPin
             if (hide == Hidden) return;
             if (tracking) FinishDrag(true);
             Hidden = hide;
-            if (hide) { Tools.Hide(); View.Hide(); }
+            if (hide) { Tools.Hide(); Frame.Shadow.Hide(); View.Hide(); }
             else Draw(true);
         }
         public void RefreshScreen()
@@ -321,6 +322,7 @@ namespace QuickPin
             closing = true; tracking = false;
             dwell.Stop();
             Tools.Close();
+            Frame.Shadow.Close();
             View.Close();
         }
     }
